@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckSquare, Copy, Download, Square, Trash2, X } from 'lucide-react';
 import {
   buildPostmortemMarkdown,
@@ -37,6 +37,13 @@ export function IncidentDetailDrawer({
   });
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const pm = incident.postmortem || {};
@@ -91,22 +98,28 @@ export function IncidentDetailDrawer({
     );
   };
 
-  const handleCopyMarkdown = () => {
+  const handleCopyMarkdown = async () => {
+    if (!navigator.clipboard?.writeText) {
+      setError('Clipboard API is unavailable in this browser context. Use Export .md instead.');
+      return;
+    }
     const md = buildPostmortemMarkdown(incident);
-    navigator.clipboard?.writeText(md);
+    await navigator.clipboard.writeText(md);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
   };
 
   const handleDownloadMarkdown = () => {
     const md = buildPostmortemMarkdown(incident);
+    const safeKey = String(incident.incidentKey || 'incident').replace(/[^a-zA-Z0-9_-]/g, '_');
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${incident.incidentKey}-postmortem.md`;
+    a.download = `${safeKey}-postmortem.md`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (

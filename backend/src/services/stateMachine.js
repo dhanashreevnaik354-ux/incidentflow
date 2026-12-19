@@ -10,23 +10,32 @@ class AppError extends Error {
 }
 
 function validateStateTransition(currentStatus, nextStatus, incident) {
-  if (currentStatus === nextStatus) {
-    throw new AppError(`Incident is already in ${currentStatus} status.`, 400);
+  const normalizedCurrent = String(currentStatus || '').trim().toUpperCase();
+  const normalizedNext = String(nextStatus || '').trim().toUpperCase();
+
+  if (normalizedCurrent === normalizedNext) {
+    throw new AppError(`Incident is already in ${normalizedCurrent} status.`, 400);
   }
 
-  const allowedNext = VALID_TRANSITIONS[currentStatus] || [];
-  if (!allowedNext.includes(nextStatus)) {
+  const allowedNext = VALID_TRANSITIONS[normalizedCurrent] || [];
+  if (!allowedNext.includes(normalizedNext)) {
     throw new AppError(
-      `Invalid status transition from ${currentStatus} to ${nextStatus}. Allowed: ${
+      `Invalid status transition from ${normalizedCurrent} to ${normalizedNext}. Allowed: ${
         allowedNext.length ? allowedNext.join(', ') : 'none (terminal state)'
       }.`,
       409
     );
   }
 
-  if (nextStatus === 'POSTMORTEM_COMPLETE') {
-    const pm = incident?.postmortem;
-    if (!pm || !pm.summary?.trim() || !pm.rootCause?.trim()) {
+  if (normalizedNext === 'POSTMORTEM_COMPLETE') {
+    if (!incident || !incident.postmortem) {
+      throw new AppError(
+        'Cannot mark POSTMORTEM_COMPLETE without saving postmortem summary and root cause.',
+        400
+      );
+    }
+    const pm = incident.postmortem;
+    if (!pm.summary?.trim() || !pm.rootCause?.trim()) {
       throw new AppError(
         'Cannot mark POSTMORTEM_COMPLETE without saving postmortem summary and root cause.',
         400

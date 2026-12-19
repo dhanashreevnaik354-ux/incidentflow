@@ -133,27 +133,21 @@ During development in VS Code, the **Code0** extension was used as a pair-progra
 
 ### Specific Code0 Development Activities
 
-1. **Mongoose Schema & Index Design (`Incident`, `TimelineEvent`, `Runbook`)**
-   - **Task given to Code0:** Draft Mongoose schemas with appropriate field constraints and compound indexes for filtering incidents by status, severity, and creation time.
-   - **How Code0 assisted:** Generated initial schema definitions and suggested the `{ status: 1, severity: 1, createdAt: -1 }` compound index.
-   - **Independent verification:** Reviewed enum constraints against `constants.js` and verified that `TimelineEvent` omits `updatedAt` to preserve an append-only audit trail.
-   - **Outcome:** Clean, validated data models with zero schema drift.
+1. **SLA Breach Detection & State Machine Edge-Case Review (`slaService.js`, `stateMachine.js`)**
+   - **Task given to Code0:** Review SLA deadline computation, breach freezing on resolved incidents, and lifecycle transitions for edge cases.
+   - **How Code0 assisted:** Confirmed the `resolvedAt` freeze logic and flagged that `validateStateTransition` should normalize status strings (`trim().toUpperCase()`) and guard against a missing `incident` object before checking `postmortem`.
+   - **Independent verification:** Added the `if (!incident || !incident.postmortem)` guard and status normalization in `stateMachine.js`, then re-ran `slaService.test.js` to confirm all assertions pass.
+   - **Outcome:** Harder state-machine validation with zero regressions.
 
-2. **Deterministic State Machine & SLA Calculation Logic**
-   - **Task given to Code0:** Implement transition validation (`validateStateTransition`) and SLA/MTTR calculation helpers.
-   - **How Code0 assisted:** Scaffolded the transition map and `evaluateSlaStatus` helper.
-   - **Independent verification:** Identified an edge case where resolved incidents would continue counting toward SLA breach if evaluated against `Date.now()`; updated `evaluateSlaStatus` to freeze evaluation at `incident.resolvedAt` and wrote unit tests in `slaService.test.js` to prove it.
-   - **Outcome:** Accurate SLA compliance and MTTR metrics across active and resolved incidents.
+2. **Input Validation & Centralized Error Contract Review (`validate.js`, `errorHandler.js`, `Incident.js`)**
+   - **Task given to Code0:** Audit request-body validation, Mongoose schema constraints, and centralized error responses.
+   - **How Code0 assisted:** Identified an inconsistency where Zod validation (`validate.js`) returned `{ field, message }` objects while Mongoose `ValidationError` in `errorHandler.js` returned plain strings without field names.
+   - **Independent verification:** Updated `errorHandler.js` so Mongoose `ValidationError` returns `{ field: e.path, message: e.message }`, matching `validate.js`, and verified with `incidentApi.test.js`.
+   - **Outcome:** Uniform `{ success: false, error, details }` error shape across both Zod and Mongoose layers.
 
-3. **Zod Input Validation & Centralized Error Middleware**
-   - **Task given to Code0:** Create reusable request-body validation middleware and Express error formatting for Mongoose `CastError` and duplicate key (`11000`) errors.
-   - **How Code0 assisted:** Generated the `validateBody` wrapper and error status mappings.
-   - **Independent verification:** Tested malformed payloads and invalid MongoDB ObjectIds via Supertest to confirm `400` and `409` JSON responses without leaking stack traces.
-   - **Outcome:** Consistent `{ success: false, error, details }` API error contract.
-
-4. **React Live SLA Countdown Hook & Detail Drawer Refactoring**
-   - **Task given to Code0:** Extract the 1-second SLA countdown timer into a reusable hook and wire the incident detail drawer actions.
-   - **How Code0 assisted:** Suggested `useCountdown` and the Markdown export formatter.
-   - **Independent verification:** Verified interval cleanup on unmount to prevent memory leaks and tested all workflows (status transitions, runbook step toggles, postmortem save/export) end-to-end.
-   - **Outcome:** Responsive, leak-free UI with clean separation between API client, hooks, and components.
+3. **React Timer Cleanup & Markdown Export Review (`useCountdown.js`, `IncidentDetailDrawer.jsx`)**
+   - **Task given to Code0:** Audit `useCountdown` interval cleanup and the Markdown postmortem copy/download handlers.
+   - **How Code0 assisted:** Verified `clearInterval` cleanup in `useCountdown.js` and flagged three browser edge cases in `IncidentDetailDrawer.jsx`: uncleaned copy-feedback `setTimeout`, silent no-op if `navigator.clipboard` is unavailable, and immediate `URL.revokeObjectURL` potentially racing file downloads.
+   - **Independent verification:** Added `copyTimerRef` unmount cleanup, explicit `navigator.clipboard` availability check, filename sanitization, and a 1-second delay before `URL.revokeObjectURL`, then verified with `vite build`.
+   - **Outcome:** Safer client-side export and leak-free timer lifecycle.
 

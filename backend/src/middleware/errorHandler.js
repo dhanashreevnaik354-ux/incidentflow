@@ -24,7 +24,10 @@ function errorHandler(err, req, res, next) {
   }
 
   if (err.name === 'ValidationError') {
-    const details = Object.values(err.errors).map((e) => e.message);
+    const details = Object.values(err.errors).map((e) => ({
+      field: e.path || 'body',
+      message: e.message,
+    }));
     return res.status(400).json({
       success: false,
       error: 'Database validation failed.',
